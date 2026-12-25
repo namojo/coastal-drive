@@ -14,7 +14,12 @@ CD.Traffic = class {
   constructor(W, count = 6) { this.W = W; this.list = []; this.count = count; this.seed = 7; this.events = []; this.t = 0; this.turn = 0; }
   rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
   wrap(d) { const L = this.W.len; return ((d % L) + L * 1.5) % L - L / 2; }
-  clear() { this.list = []; }
+  clear(s, r) { this.list = s === undefined ? [] : this.list.filter((c) => Math.abs(this.wrap(c.s - s)) > r); }
+  /** Knocked cars can pile up round the player until nobody gets through. When the player has not got away for a while, they pop off one by one. */
+  jam(dt, P) {
+    if (this.spot === undefined || Math.abs(this.wrap(P.s - this.spot)) > 9) { this.spot = P.s; this.jamT = 0; } const by = this.list.filter((c) => c.state !== "lane" && Math.abs(this.wrap(c.s - P.s)) < 12); if (!by.length) { this.jamT = Math.max(0, this.jamT - dt); return; }
+    this.jamT += dt; if (this.jamT < (by.length > 1 ? 6 : 10)) return; this.jamT -= 0.7; const near = by.reduce((a, c) => (Math.abs(this.wrap(c.s - P.s)) < Math.abs(this.wrap(a.s - P.s)) ? c : a)); this.list.splice(this.list.indexOf(near), 1); this.events.push({ t: "gone", c: near });
+  }
 
   spawn(ps, face, first) { // out of sight, ahead or behind; most of them ahead of the player
     const names = Object.keys(CD.KINDS), W = this.W; for (let tries = 0; tries < 8; tries++) {
@@ -32,7 +37,7 @@ CD.Traffic = class {
     for (let i = this.list.length - 1; i >= 0; i--) { const g = this.wrap(this.list[i].s - P.s) * face; if (g > 340 || g < -260 || (this.list[i].lost > 14 && (g < -14 || g > 90))) this.list.splice(i, 1); }
     if (this.list.length > this.count) { let k = 0; this.list.forEach((c, i) => { if (Math.abs(this.wrap(c.s - P.s)) > Math.abs(this.wrap(this.list[k].s - P.s))) k = i; }); if (Math.abs(this.wrap(this.list[k].s - P.s)) > 150) this.list.splice(k, 1); }
     if (this.list.length < this.count && (this.next = (this.next || 0) - dt) < 0) { this.next = 0.5; this.spawn(P.s, face, false); }
-    const me = { s: P.s, d: P.d, along: pa, hl: 1.8, hw: 0.86, player: true, x: car.x, z: car.z };
+    this.jam(dt, P); const me = { s: P.s, d: P.d, along: pa, hl: 1.8, hw: 0.86, player: true, x: car.x, z: car.z };
     for (const c of this.list) {
       c.horn = Math.max(0, c.horn - dt); c.flash = Math.max(0, c.flash - dt); const gp = this.wrap(P.s - c.s) * c.dir; // how far ahead of this car the player is
       if (c.state === "lane") {
