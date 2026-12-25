@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>해안길 드라이브</title>
+<meta name="claude:search" content="A 3D driving and delivery game in a tiny-cube and pixel style that runs in the browser. Drive one of three little cube cars with gas, brake, reverse and steering around a 5.8 km island loop with other traffic, deliver five parcels against the clock, turn around, drive on the oncoming side for double points, collect stars and squeeze past oncoming cars. Beach, sea cliffs, stone bridge, flower fields, village, autumn woods, snowy pass and red canyon. An automatic driver can be switched on just to look around. Touch and keyboard, phone or wide screen, with a full-screen button. Also: voxel car game, 8-bit racing, 큐브 드라이브 게임, 도트 자동차 게임, 배달 게임, 역주행.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<canvas id="view" aria-label="해안길 드라이브 게임 화면"></canvas>
+
+<div id="safe" aria-hidden="true"></div>
+
+<div id="load">
+  <h1>해안길 드라이브</h1>
+  <p id="loadText">큐브를 내려받는 중</p>
+  <div class="bar" role="progressbar" aria-label="불러오는 정도"><i id="loadBar"></i></div>
+</div>
+
+<section id="title" hidden>
+  <div class="card">
+    <h1>해안길 드라이브</h1>
+    <p class="about">시간 안에 소포 5개를 우체통까지 배달해요.</p>
+    <div class="cars" role="radiogroup" aria-label="차 고르기"><button data-car="bug" role="radio"><i style="--a:#ff6a55;--b:#ffefcc"></i>꼬마차</button><button data-car="camper" role="radio"><i style="--a:#6fdcc0;--b:#ffefcc"></i>캠핑카</button><button data-car="truck" role="radio"><i style="--a:#ffd23f;--b:#f2607f"></i>꽃 트럭</button></div>
+    <div class="row"><button id="go" class="main">배달 시작</button><button id="free">자유롭게 달리기</button><button id="watch">자동 운전으로 구경</button><button id="tFull" class="full" hidden>전체화면</button></div>
+  </div>
+</section>
+
+<div id="hud" hidden>
+  <canvas id="map" width="1" height="1" aria-label="섬 지도"></canvas>
+  <div id="job" hidden><i id="jArrow"></i><b id="jDist"></b><b id="jTime" aria-label="남은 시간"></b></div>
+  <div id="score" hidden><b id="sDone" aria-label="배달한 수"></b><span id="sHearts" aria-label="소포 상태"><i></i><i></i><i></i></span><b id="sNum">0점</b></div>
+  <button id="bAuto" role="switch" aria-checked="false" aria-label="자동 운전">자동<i></i></button>
+  <button id="bMenu">메뉴</button>
+  <div id="say" role="status"><span></span></div>
+  <button id="bBack" hidden>도로로 돌아가기</button>
+  <div id="speed" aria-label="속도"><b id="kmh">0</b><span>km/h</span></div>
+  <div id="touch">
+    <div id="steer"><button id="pLeft" tabindex="-1" aria-label="왼쪽으로"><i></i></button><button id="pRight" tabindex="-1" aria-label="오른쪽으로"><i></i></button></div>
+    <button id="pBrake" tabindex="-1">브레이크</button><button id="pGas" tabindex="-1">액셀</button>
+  </div>
+</div>
+
+<section id="menu" hidden role="dialog" aria-label="메뉴">
+  <div class="sheet">
+    <div class="col">
+      <h2>잠시 멈춤</h2>
+      <button id="mGo" class="main">계속 달리기</button>
+      <div class="two"><button id="mAgain">처음부터 다시</button><button id="mFree">자유롭게 달리기</button><button id="mReset">도로로 돌아가기</button><button id="mFull" class="full" hidden>전체화면</button></div>
+      <div class="cars" role="radiogroup" aria-label="차 바꾸기"><button data-car="bug" role="radio"><i style="--a:#ff6a55;--b:#ffefcc"></i>꼬마차</button><button data-car="camper" role="radio"><i style="--a:#6fdcc0;--b:#ffefcc"></i>캠핑카</button><button data-car="truck" role="radio"><i style="--a:#ffd23f;--b:#f2607f"></i>꽃 트럭</button></div>
+    </div>
+    <div class="col set">
+      <label for="mCam"><span>시점</span><select id="mCam"><option value="chase">뒤에서 보기</option><option value="far">높이서 보기</option><option value="cab">운전석</option><option value="cinema">길가 카메라 (자동 운전 때만)</option></select></label>
+      <label for="mFeel"><span>방향 감도</span><select id="mFeel"><option value="soft">천천히 꺾기</option><option value="mid">보통</option><option value="quick">빠르게 꺾기</option></select></label>
+      <label for="mQual"><span>화면 품질</span><select id="mQual"><option value="auto">자동</option><option value="low">낮음</option><option value="mid">보통</option><option value="high">높음</option></select></label>
+      <label for="mSnd"><span>소리</span><select id="mSnd"><option value="1">켜기</option><option value="0">끄기</option></select></label>
+      <label for="mMusic"><span>배경 음악</span><input id="mMusic" type="range" min="0" max="100" value="60"></label>
+      <label for="mVol"><span>효과음</span><input id="mVol" type="range" min="0" max="100" value="70"></label>
+    </div>
+    <details><summary>조작 방법과 점수</summary>
+    <dl class="k"><dt>액셀</dt><dd>위 방향키, W</dd><dt>브레이크, 후진</dt><dd>아래 방향키, S. 멈춘 뒤 다시 누르면 후진</dd><dt>방향</dt><dd>왼쪽·오른쪽 방향키, A와 D</dd><dt>미끄러지기</dt><dd>스페이스</dd><dt>시점</dt><dd>C, 마우스로 끌면 둘러보기</dd><dt>자동 운전</dt><dd>P로 켜고 끄기. 다른 키로 운전해도 꺼져요</dd><dt>전체화면</dt><dd>F</dd><dt>도로로 돌아가기</dt><dd>R</dd><dt>소리</dt><dd>M</dd><dt>경적, 전조등</dt><dd>H, L</dd></dl>
+    <dl class="t"><dt>액셀</dt><dd>누르는 동안 빨라지고, 떼면 서서히 느려져요</dd><dt>브레이크, 후진</dt><dd>누르는 동안 멈춰요. 선 다음 다시 누르면 뒤로 가요</dd><dt>방향</dt><dd>왼쪽 아래 화살표를 누르는 동안 꺾여요</dd><dt>차 돌리기</dt><dd>천천히 가면서 화살표 한쪽을 계속 누르기</dd><dt>자동 운전</dt><dd>위쪽 자동 버튼으로 켜고 꺼요. 화살표나 페달을 눌러도 꺼져요</dd><dt>둘러보기</dt><dd>화면 가운데를 끌기</dd></dl>
+    <dl><dt>별</dt><dd>하나에 10점</dd><dt>스치기</dt><dd>마주 오는 차 40점, 추월 20점</dd><dt>역주행</dt><dd>반대 차로에서는 모든 점수가 2배</dd><dt>소포</dt><dd>세게 부딪히면 하트가 줄고 배달 점수가 깎여요</dd><dt>자동 운전</dt><dd>켜 둔 동안 시간과 점수가 멈춰요. 쓴 판은 최고 점수에 남지 않아요</dd></dl>
+    <p class="fine">땅과 길의 도트 무늬, 하늘빛은 Poly Haven의 CC0 자료로 만들었어요. 글꼴은 Galmuri(SIL OFL)예요.</p></details>
+  </div>
+</section>
+
+<section id="over" hidden role="dialog" aria-label="결과">
+  <div class="sheet">
+    <div class="col"><h2 id="oTitle"></h2>
+    <div id="oStars" aria-hidden="true"><i></i><i></i><i></i></div>
+    <p class="big"><b id="oScore">0</b>점</p><p id="oBest"></p></div>
+    <div class="col"><dl id="oList"></dl>
+    <p id="oTip"></p>
+    <div class="row"><button id="oAgain" class="main">한 판 더</button><button id="oFree">자유롭게 달리기</button></div></div>
+  </div>
+</section>
+
+<div id="fail" hidden><h2>화면을 열지 못했어요</h2><p id="failText"></p></div>
+
+<script src="js/gl.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/world.js"></script>
+<script src="js/render.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/traffic.js"></script>
+<script src="js/pilot.js"></script>
+<script src="js/game.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/place.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
